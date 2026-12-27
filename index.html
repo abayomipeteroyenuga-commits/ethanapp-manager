@@ -1,62 +1,164 @@
-ETHAN APP MANAGER
-ETHAN APP MANAGER
-CENTRAL APPLICATION & DIGITAL ASSET CONTROL
-EMAIL ADDRESS
-PASSWORD
-Sign in
-Create account
-Secure access for authorised Ethan Digitals team members.
-ETHAN APP MANAGER
-Sign out
-WORKSPACE
-◫ Overview
-▤ Application inventory
-◇ Duplicate review
-♙ Access & roles
-DATA
-↗ Connected platforms
-Overview
-Your central view of Ethan Digitals applications and digital assets.
-↻ Refresh＋ Register application
-TOTAL ASSETS
-—
-Registered applications & repositories
-VERCEL PROJECTS
-—
-Deployment projects
-GITHUB REPOSITORIES
-—
-Source code repositories
-CATEGORIES
-—
-Distinct asset groups
-Recently updated assets
-Application inventory
-Search, filter, register and maintain your digital assets.
-↓ Export CSV＋ Register application
-All platformsVercelGitHubSupabaseRailwayRenderOtherAll categoriesAll statusesActiveNeeds verificationIn developmentArchivedMaintenance
-Duplicate review
-Potential name overlaps for manual review. Nothing is deleted automatically.
-Access & roles
-Account permissions are controlled by secure Supabase app metadata.
-Your access
-Loading account permissions…
-Role guide
-Role
-Permissions
-Admin
-View, register, edit, delete assets and manage access through the secure admin process.
-Manager
-View, register and edit assets.
-Viewer
-View inventory only.
-Connected platforms
-Inventory records imported from the connected development platforms.
-VERCEL
-—
-Projects in this inventory
-GITHUB
-—
-Repositories in this inventory
-This dashboard maintains a central inventory. Live deployment health and repository synchronisation are not automatically polled by this page; use the platform links on each record to open the source service.
-ETHAN DIGITALS · LEARN. BUILD. GROW. LEAD.
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#081a35">
+<title>ETHAN APP MANAGER</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.89.0/dist/umd/supabase.min.js"></script>
+<style>
+:root{--navy:#081a35;--navy2:#102d52;--blue:#246fc3;--gold:#e5b95e;--bg:#f3f6fb;--ink:#17243a;--muted:#718096;--line:#e4eaf1;--white:#fff;--green:#16865d;--red:#b94b4b;--shadow:0 12px 35px #071a3510}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);font:14px Inter,system-ui,-apple-system,"Segoe UI",Arial;color:var(--ink)}button,input,select,textarea{font:inherit}button{cursor:pointer}.hidden{display:none!important}
+.login{min-height:100vh;display:grid;place-items:center;padding:22px;background:linear-gradient(135deg,#071a35,#15385f)}.loginbox{width:min(440px,100%);background:white;border-radius:20px;padding:34px;box-shadow:0 22px 70px #0003}.logo{font-size:25px;font-weight:900;letter-spacing:.3px;color:var(--navy)}.logo span{color:#b48428}.sub{color:var(--muted);font-size:12px;margin:7px 0 24px}.field{display:grid;gap:6px;margin:13px 0}.field label{font-size:11px;color:var(--muted);font-weight:750}.field input,.field select,.field textarea{width:100%;border:1px solid #dbe3ed;border-radius:9px;padding:12px;background:#fff;color:var(--ink)}.field textarea{min-height:75px}.btn{border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:9px;padding:10px 14px;font-weight:650}.btn.primary{background:var(--blue);color:white;border-color:var(--blue)}.btn.dark{background:var(--navy);color:white;border-color:var(--navy)}.btn.gold{background:var(--gold);color:var(--navy);border-color:var(--gold)}.btn.danger{color:var(--red);border-color:#efcaca}.btn:disabled{opacity:.55;cursor:not-allowed}.login .btn{width:100%;margin-top:8px}.msg{font-size:12px;color:var(--red);min-height:18px;margin-top:8px}
+header{height:68px;background:var(--navy);color:white;display:flex;align-items:center;justify-content:space-between;padding:0 26px;position:sticky;top:0;z-index:5;box-shadow:0 4px 18px #06152b25}.brand{font-size:18px;font-weight:900;letter-spacing:.4px}.brand span{color:var(--gold)}.header-right{display:flex;align-items:center;gap:12px}.userline{font-size:12px;color:#d9e2ef}.layout{display:grid;grid-template-columns:225px 1fr;min-height:calc(100vh - 68px)}aside{background:white;border-right:1px solid var(--line);padding:22px 14px}.navlabel{font-size:10px;color:#9aa6b5;font-weight:800;letter-spacing:1.2px;padding:10px 12px}.nav{display:flex;width:100%;gap:11px;align-items:center;text-align:left;border:0;background:transparent;color:#536176;padding:12px;border-radius:9px;font-weight:650;margin:3px 0}.nav.active,.nav:hover{background:#edf4fc;color:var(--blue)}main{padding:28px;max-width:1600px;width:100%;margin:auto}.pagehead{display:flex;justify-content:space-between;align-items:center;gap:15px;margin-bottom:22px}.pagehead h1{margin:0;font-size:25px;color:var(--navy)}.pagehead p{margin:5px 0 0;color:var(--muted);font-size:12px}.actions{display:flex;gap:8px;flex-wrap:wrap}.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-bottom:20px}.stat,.panel{background:white;border:1px solid var(--line);border-radius:13px;box-shadow:var(--shadow)}.stat{padding:18px}.stat .k{font-size:11px;color:var(--muted);font-weight:700}.stat .v{font-size:28px;font-weight:850;color:var(--navy);margin-top:7px}.stat .hint{font-size:11px;color:var(--muted);margin-top:3px}.panel{padding:18px;margin-bottom:18px}.panel h3{margin:0 0 14px;font-size:14px;color:var(--navy)}.toolbar{display:flex;gap:9px;flex-wrap:wrap;margin-bottom:14px}.toolbar input{flex:1;min-width:190px}.toolbar input,.toolbar select{border:1px solid var(--line);border-radius:9px;padding:10px;background:white}.tablewrap{overflow:auto}table{width:100%;border-collapse:collapse;min-width:760px}th{text-align:left;font-size:10px;text-transform:uppercase;letter-spacing:.7px;color:#8390a2;padding:12px 10px;border-bottom:1px solid var(--line)}td{padding:13px 10px;border-bottom:1px solid #edf0f5;font-size:12px}tbody tr:hover{background:#fafcff}.appname{font-weight:750;color:var(--navy);font-size:13px}.muted{color:var(--muted)}.pill{display:inline-block;padding:4px 8px;border-radius:30px;font-size:10px;font-weight:750;background:#edf2f8;color:#526174}.pill.good{background:#e5f6ee;color:#16734f}.pill.warn{background:#fff4dc;color:#946a13}.pill.bad{background:#fdeaea;color:#a83b3b}.rowactions{display:flex;gap:6px}.small{padding:6px 9px;font-size:11px}.empty{text-align:center;padding:36px;color:var(--muted)}.modalback{position:fixed;inset:0;background:#06152b88;display:grid;place-items:center;padding:18px;z-index:20}.modal{width:min(680px,100%);max-height:92vh;overflow:auto;background:white;border-radius:16px;padding:23px;box-shadow:0 25px 80px #0004}.modalhead{display:flex;justify-content:space-between;align-items:center;margin-bottom:15px}.modalhead h2{margin:0;color:var(--navy);font-size:19px}.formgrid{display:grid;grid-template-columns:1fr 1fr;gap:0 14px}.span2{grid-column:1/-1}.modalfoot{display:flex;justify-content:flex-end;gap:8px;margin-top:15px}.notice{padding:14px;border-radius:10px;background:#fff7e5;color:#765819;font-size:12px;line-height:1.6}.footer{text-align:center;color:#9aa5b4;font-size:10px;padding:20px}.link{color:var(--blue);text-decoration:none}.link:hover{text-decoration:underline}
+@media(max-width:900px){.layout{grid-template-columns:1fr}aside{display:flex;gap:5px;overflow:auto;padding:8px;border-right:0;border-bottom:1px solid var(--line)}.navlabel{display:none}.nav{white-space:nowrap;width:auto;margin:0;padding:10px}main{padding:18px}.stats{grid-template-columns:repeat(2,1fr)}}@media(max-width:560px){header{padding:0 14px}.brand{font-size:15px}.userline{display:none}.pagehead{align-items:flex-start;flex-direction:column}.stats{gap:8px}.stat{padding:13px}.stat .v{font-size:23px}.formgrid{grid-template-columns:1fr}.span2{grid-column:auto}.loginbox{padding:25px}}
+</style>
+</head>
+<body>
+<section id="authView" class="login">
+ <div class="loginbox">
+  <div class="logo">ETHAN <span>APP MANAGER</span></div>
+  <div class="sub">CENTRAL APPLICATION & DIGITAL ASSET CONTROL</div>
+  <div class="field"><label>EMAIL ADDRESS</label><input id="authEmail" type="email" autocomplete="username" placeholder="you@example.com"></div>
+  <div class="field"><label>PASSWORD</label><input id="authPassword" type="password" autocomplete="current-password" placeholder="Enter your password"></div>
+  <button class="btn primary" id="signInBtn">Sign in</button>
+  <button class="btn" id="signUpBtn">Create account</button>
+  <div id="authMsg" class="msg"></div>
+  <p class="sub" style="margin:18px 0 0">Secure access for authorised Ethan Digitals team members.</p>
+ </div>
+</section>
+<section id="appView" class="hidden">
+<header><div class="brand">ETHAN <span>APP MANAGER</span></div><div class="header-right"><span class="userline" id="userEmail"></span><button class="btn small" id="signOutBtn">Sign out</button></div></header>
+<div class="layout">
+<aside>
+ <div class="navlabel">WORKSPACE</div>
+ <button class="nav active" data-page="overview">◫ Overview</button>
+ <button class="nav" data-page="inventory">▤ Application inventory</button>
+ <button class="nav" data-page="duplicates">◇ Duplicate review</button>
+ <button class="nav" data-page="access">♙ Access & roles</button>
+ <div class="navlabel">DATA</div>
+ <button class="nav" data-page="sources">↗ Connected platforms</button>
+</aside>
+<main>
+ <section id="page-overview">
+  <div class="pagehead"><div><h1>Overview</h1><p>Your central view of Ethan Digitals applications and digital assets.</p></div><div class="actions"><button class="btn" id="refreshBtn">↻ Refresh</button><button class="btn primary" id="addTopBtn">＋ Register application</button></div></div>
+  <div class="stats">
+   <div class="stat"><div class="k">TOTAL ASSETS</div><div class="v" id="statTotal">—</div><div class="hint">Registered applications & repositories</div></div>
+   <div class="stat"><div class="k">VERCEL PROJECTS</div><div class="v" id="statVercel">—</div><div class="hint">Deployment projects</div></div>
+   <div class="stat"><div class="k">GITHUB REPOSITORIES</div><div class="v" id="statGithub">—</div><div class="hint">Source code repositories</div></div>
+   <div class="stat"><div class="k">CATEGORIES</div><div class="v" id="statCategories">—</div><div class="hint">Distinct asset groups</div></div>
+  </div>
+  <div class="panel"><h3>Recently updated assets</h3><div id="recentTable"></div></div>
+ </section>
+ <section id="page-inventory" class="hidden">
+  <div class="pagehead"><div><h1>Application inventory</h1><p>Search, filter, register and maintain your digital assets.</p></div><div class="actions"><button class="btn" id="exportBtn">↓ Export CSV</button><button class="btn primary" id="addBtn">＋ Register application</button></div></div>
+  <div class="panel">
+   <div class="toolbar"><input id="searchBox" placeholder="Search name, URL, repository, notes..."><select id="platformFilter"><option value="">All platforms</option><option>Vercel</option><option>GitHub</option><option>Supabase</option><option>Railway</option><option>Render</option><option>Other</option></select><select id="categoryFilter"><option value="">All categories</option></select><select id="statusFilter"><option value="">All statuses</option><option>Active</option><option>Needs verification</option><option>In development</option><option>Archived</option><option>Maintenance</option></select></div>
+   <div id="inventoryTable" class="tablewrap"></div>
+  </div>
+ </section>
+ <section id="page-duplicates" class="hidden">
+  <div class="pagehead"><div><h1>Duplicate review</h1><p>Potential name overlaps for manual review. Nothing is deleted automatically.</p></div></div>
+  <div class="panel"><div id="duplicateList"></div></div>
+ </section>
+ <section id="page-access" class="hidden">
+  <div class="pagehead"><div><h1>Access & roles</h1><p>Account permissions are controlled by secure Supabase app metadata.</p></div></div>
+  <div class="panel"><h3>Your access</h3><div id="roleInfo" class="notice">Loading account permissions…</div></div>
+  <div class="panel"><h3>Role guide</h3><table><thead><tr><th>Role</th><th>Permissions</th></tr></thead><tbody><tr><td><b>Admin</b></td><td>View, register, edit, delete assets and manage access through the secure admin process.</td></tr><tr><td><b>Manager</b></td><td>View, register and edit assets.</td></tr><tr><td><b>Viewer</b></td><td>View inventory only.</td></tr></tbody></table></div>
+ </section>
+ <section id="page-sources" class="hidden">
+  <div class="pagehead"><div><h1>Connected platforms</h1><p>Inventory records imported from the connected development platforms.</p></div></div>
+  <div class="stats">
+   <div class="stat"><div class="k">VERCEL</div><div class="v" id="srcVercel">—</div><div class="hint">Projects in this inventory</div></div>
+   <div class="stat"><div class="k">GITHUB</div><div class="v" id="srcGithub">—</div><div class="hint">Repositories in this inventory</div></div>
+  </div>
+  <div class="panel"><div class="notice">This dashboard maintains a central inventory. Live deployment health and repository synchronisation are not automatically polled by this page; use the platform links on each record to open the source service.</div></div>
+ </section>
+ <div class="footer">ETHAN DIGITALS · LEARN. BUILD. GROW. LEAD.</div>
+</main>
+</div>
+</section>
+<div id="modalRoot"></div>
+<script>
+(() => {
+ const SUPABASE_URL = "https://reludrbvtgjbthsmastk.supabase.co";
+ const SUPABASE_KEY = "sb_publishable_BzAKAInVY6AJzZ_RZVvGSQ_OyNDpzaC";
+ const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+ let currentUser=null, currentRole=null, assets=[], activePage="overview";
+ const $ = id => document.getElementById(id);
+ const esc = s => String(s ?? "").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+ const canEdit = () => ["admin","manager"].includes(currentRole);
+ const isAdmin = () => currentRole==="admin";
+ const fmt = s => s ? new Date(s).toLocaleDateString() : "—";
+ function message(id,txt){$(id).textContent=txt||""}
+ function setAuthMsg(t){message("authMsg",t)}
+ function showAuth(){ $("authView").classList.remove("hidden");$("appView").classList.add("hidden"); }
+ function showApp(){ $("authView").classList.add("hidden");$("appView").classList.remove("hidden"); }
+ async function signIn(){const email=$("authEmail").value.trim(),password=$("authPassword").value;if(!email||!password)return setAuthMsg("Enter your email and password.");$("signInBtn").disabled=true;setAuthMsg("Signing in…");const {error}=await db.auth.signInWithPassword({email,password});$("signInBtn").disabled=false;if(error)return setAuthMsg(error.message);await boot();}
+ async function signUp(){const email=$("authEmail").value.trim(),password=$("authPassword").value;if(!email||password.length<8)return setAuthMsg("Enter an email and a password of at least 8 characters.");$("signUpBtn").disabled=true;setAuthMsg("Creating account…");const {error,data}=await db.auth.signUp({email,password});$("signUpBtn").disabled=false;if(error)return setAuthMsg(error.message);setAuthMsg(data.session?"Account created. Loading…":"Account created. Check your email to confirm, then sign in. An administrator must activate your role.");}
+ async function loadRole(user){
+  let role=user?.app_metadata?.role||null;
+  if(!role){const {data}=await db.from("app_manager_user_roles").select("role").eq("user_id",user.id).maybeSingle();role=data?.role||null;}
+  return role;
+ }
+ async function boot(){
+  const {data:{user},error}=await db.auth.getUser();if(error||!user){showAuth();return;}
+  currentUser=user;currentRole=await loadRole(user);
+  if(!["admin","manager","viewer"].includes(currentRole)){showAuth();setAuthMsg("Your account is registered but has no access role yet. Ask the App Manager administrator to activate your account.");return;}
+  $("userEmail").textContent=user.email+" · "+currentRole.toUpperCase();showApp();await loadAssets();
+  $("roleInfo").innerHTML=`Signed in as <b>${esc(user.email)}</b>. Your current role is <b>${esc(currentRole.toUpperCase())}</b>.`;
+ }
+ async function loadAssets(){
+  $("inventoryTable").innerHTML='<div class="empty">Loading inventory…</div>';
+  const {data,error}=await db.from("applications").select("*").order("updated_at",{ascending:false}).limit(2000);
+  if(error){$("inventoryTable").innerHTML=`<div class="empty">Could not load inventory: ${esc(error.message)}</div>`;return;}
+  assets=data||[];renderAll();
+ }
+ function filtered(){
+  const q=($("searchBox")?.value||"").toLowerCase(),p=$("platformFilter")?.value||"",c=$("categoryFilter")?.value||"",s=$("statusFilter")?.value||"";
+  return assets.filter(a=>(!q||[a.name,a.url,a.repository,a.repository_url,a.notes,a.category,a.platform].some(v=>String(v||"").toLowerCase().includes(q)))&&(!p||a.platform===p)&&(!c||a.category===c)&&(!s||a.status===s));
+ }
+ function statusPill(s){let cls=s==="Active"?"good":s==="Needs verification"?"warn":s==="Archived"?"bad":"";return `<span class="pill ${cls}">${esc(s||"Unspecified")}</span>`}
+ function row(a){const link=a.custom_domain||a.url||a.repository_url||"";return `<tr><td><div class="appname">${esc(a.name||"Untitled")}</div><div class="muted">${esc(a.asset_type||"application")}</div></td><td>${esc(a.platform||"—")}</td><td>${esc(a.category||"—")}</td><td>${statusPill(a.status)}</td><td>${link?`<a class="link" href="${esc(link)}" target="_blank" rel="noopener">${esc(link.replace(/^https?:\/\//,""))}</a>`:"—"}</td><td>${fmt(a.updated_at)}</td><td><div class="rowactions"><button class="btn small" data-edit="${esc(a.id)}" ${canEdit()?"":"disabled"}>Edit</button>${isAdmin()?`<button class="btn danger small" data-delete="${esc(a.id)}">Delete</button>`:""}</div></td></tr>`}
+ function tableHtml(items){if(!items.length)return '<div class="empty">No matching records found.</div>';return `<table><thead><tr><th>Asset</th><th>Platform</th><th>Category</th><th>Status</th><th>URL / Repository</th><th>Updated</th><th>Actions</th></tr></thead><tbody>${items.map(row).join("")}</tbody></table>`}
+ function renderAll(){
+  $("statTotal").textContent=assets.length;$("statVercel").textContent=assets.filter(a=>a.platform==="Vercel").length;$("statGithub").textContent=assets.filter(a=>a.platform==="GitHub").length;$("statCategories").textContent=new Set(assets.map(a=>a.category).filter(Boolean)).size;
+  $("srcVercel").textContent=assets.filter(a=>a.platform==="Vercel").length;$("srcGithub").textContent=assets.filter(a=>a.platform==="GitHub").length;
+  $("recentTable").innerHTML=tableHtml(assets.slice(0,7));
+  const cats=[...new Set(assets.map(a=>a.category).filter(Boolean))].sort();const sel=$("categoryFilter"),old=sel.value;sel.innerHTML='<option value="">All categories</option>'+cats.map(c=>`<option>${esc(c)}</option>`).join("");sel.value=old;
+  $("inventoryTable").innerHTML=tableHtml(filtered());renderDuplicates();
+  document.querySelectorAll("[data-edit]").forEach(b=>b.onclick=()=>openModal(assets.find(a=>a.id===b.dataset.edit)));
+  document.querySelectorAll("[data-delete]").forEach(b=>b.onclick=()=>deleteAsset(b.dataset.delete));
+ }
+ function renderDuplicates(){
+  const groups={};assets.forEach(a=>{const k=(a.name||"").toLowerCase().replace(/[^a-z0-9]/g,"");if(k.length>4)(groups[k]??=[]).push(a)});
+  const dup=Object.values(groups).filter(g=>g.length>1);
+  $("duplicateList").innerHTML=dup.length?dup.map(g=>`<div style="padding:12px 0;border-bottom:1px solid var(--line)"><b>${esc(g[0].name)}</b><div class="muted" style="margin-top:5px">${g.map(a=>`${esc(a.platform)} · ${esc(a.category||"Uncategorised")} · ${esc(a.url||a.repository_url||"No URL")}`).join("<br>")}</div></div>`).join(""):'<div class="empty">No exact normalised-name overlaps detected.</div>';
+ }
+ function nav(page){activePage=page;document.querySelectorAll("main>section[id^=page-]").forEach(s=>s.classList.add("hidden"));$("page-"+page).classList.remove("hidden");document.querySelectorAll(".nav").forEach(n=>n.classList.toggle("active",n.dataset.page===page));}
+ function openModal(a=null){
+  if(!canEdit())return;
+  const d=a||{};const fields=[["name","Application / project name","text"],["platform","Platform","select"],["asset_type","Asset type","text"],["category","Category","text"],["status","Status","select"],["url","Application URL","url"],["custom_domain","Custom domain","text"],["repository","Repository name","text"],["repository_url","Repository URL","url"],["hosting_provider","Hosting provider","text"],["owner","Owner / team","text"],["notes","Notes","textarea"]];
+  const input=(f)=>{let [k,label,type]=f,v=d[k]||"";if(type==="select"){let opts=k==="platform"?["Vercel","GitHub","Supabase","Railway","Render","Other"]:["Active","Needs verification","In development","Maintenance","Archived"];return `<div class="field"><label>${label.toUpperCase()}</label><select name="${k}"><option value="">Select…</option>${opts.map(o=>`<option ${v===o?"selected":""}>${o}</option>`).join("")}</select></div>`}if(type==="textarea")return `<div class="field span2"><label>${label.toUpperCase()}</label><textarea name="${k}">${esc(v)}</textarea></div>`;return `<div class="field ${["url","repository_url"].includes(k)?"span2":""}"><label>${label.toUpperCase()}</label><input name="${k}" type="${type}" value="${esc(v)}"></div>`};
+  $("modalRoot").innerHTML=`<div class="modalback" id="modalBack"><div class="modal"><div class="modalhead"><h2>${a?"Edit asset":"Register application"}</h2><button class="btn small" id="closeModal">✕</button></div><form id="assetForm"><div class="formgrid">${fields.map(input).join("")}</div><div class="modalfoot"><button type="button" class="btn" id="cancelModal">Cancel</button><button class="btn primary" type="submit">${a?"Save changes":"Register asset"}</button></div></form></div></div>`;
+  $("closeModal").onclick=$("cancelModal").onclick=()=>{$("modalRoot").innerHTML=""};
+  $("assetForm").onsubmit=async e=>{e.preventDefault();const fd=new FormData(e.target),obj={};for(const [k,v] of fd)obj[k]=String(v).trim()||null;
+   const btn=e.target.querySelector('[type=submit]');btn.disabled=true;btn.textContent="Saving…";
+   let res;if(a)res=await db.from("applications").update({...obj,updated_at:new Date().toISOString()}).eq("id",a.id);else res=await db.from("applications").insert({...obj,created_by:currentUser.id});
+   if(res.error){alert("Save failed: "+res.error.message);btn.disabled=false;btn.textContent=a?"Save changes":"Register asset";return;}
+   $("modalRoot").innerHTML="";await loadAssets();
+  };
+ }
+ async function deleteAsset(id){if(!isAdmin())return;if(!confirm("Delete this inventory record? This does not delete the actual project or repository."))return;const {error}=await db.from("applications").delete().eq("id",id);if(error)alert("Delete failed: "+error.message);else await loadAssets();}
+ function exportCsv(){const rows=filtered(),cols=["name","asset_type","platform","category","status","url","custom_domain","repository","repository_url","hosting_provider","owner","notes"];const csv=[cols.join(","),...rows.map(r=>cols.map(c=>'"'+String(r[c]??"").replace(/"/g,'""')+'"').join(","))].join("\r\n");const blob=new Blob(["\ufeff"+csv],{type:"text/csv;charset=utf-8"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="ethan-app-manager-inventory.csv";a.click();URL.revokeObjectURL(url);}
+ $("signInBtn").onclick=signIn;$("signUpBtn").onclick=signUp;$("authPassword").addEventListener("keydown",e=>{if(e.key==="Enter")signIn()});
+ $("signOutBtn").onclick=async()=>{await db.auth.signOut();currentUser=null;currentRole=null;showAuth()};
+ $("refreshBtn").onclick=loadAssets;$("addBtn").onclick=$("addTopBtn").onclick=()=>openModal();$("exportBtn").onclick=exportCsv;
+ ["searchBox","platformFilter","categoryFilter","statusFilter"].forEach(id=>$(id).addEventListener("input",()=>{$("inventoryTable").innerHTML=tableHtml(filtered());document.querySelectorAll("[data-edit]").forEach(b=>b.onclick=()=>openModal(assets.find(a=>a.id===b.dataset.edit)));document.querySelectorAll("[data-delete]").forEach(b=>b.onclick=()=>deleteAsset(b.dataset.delete));}));
+ document.querySelectorAll(".nav").forEach(n=>n.onclick=()=>nav(n.dataset.page));
+ db.auth.onAuthStateChange((event,session)=>{if(event==="SIGNED_OUT"){showAuth()}});
+ db.auth.getSession().then(({data})=>data.session?boot():showAuth());
+})();
+</script>
+</body>
+</html>
