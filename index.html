@@ -42,6 +42,7 @@ header{height:68px;background:var(--navy);color:white;display:flex;align-items:c
  <button class="nav" data-page="access">♙ Access & roles</button>
  <div class="navlabel">DATA</div>
  <button class="nav" data-page="sources">↗ Connected platforms</button>
+ <button class="nav hidden" id="auditNav" data-page="audit">▣ Audit trail</button>
 </aside>
 <main>
  <section id="page-overview">
@@ -69,6 +70,10 @@ header{height:68px;background:var(--navy);color:white;display:flex;align-items:c
   <div class="pagehead"><div><h1>Access & roles</h1><p>Account permissions are controlled by secure Supabase app metadata.</p></div></div>
   <div class="panel"><h3>Your access</h3><div id="roleInfo" class="notice">Loading account permissions…</div></div>
   <div class="panel"><h3>Role guide</h3><table><thead><tr><th>Role</th><th>Permissions</th></tr></thead><tbody><tr><td><b>Admin</b></td><td>View, register, edit, delete assets and manage access through the secure admin process.</td></tr><tr><td><b>Manager</b></td><td>View, register and edit assets.</td></tr><tr><td><b>Viewer</b></td><td>View inventory only.</td></tr></tbody></table></div>
+ </section>
+ <section id="page-audit" class="hidden">
+  <div class="pagehead"><div><h1>Audit trail</h1><p>Traceable record of application inventory changes.</p></div><div class="actions"><button class="btn" id="refreshAuditBtn">↻ Refresh log</button></div></div>
+  <div class="panel"><div class="notice">Administrative activity log. Records are written automatically when an application is created, updated or deleted.</div><div id="auditTable" class="tablewrap" style="margin-top:14px"><div class="empty">Loading audit history…</div></div></div>
  </section>
  <section id="page-sources" class="hidden">
   <div class="pagehead"><div><h1>Connected platforms</h1><p>Inventory records imported from the connected development platforms.</p></div></div>
@@ -109,7 +114,7 @@ header{height:68px;background:var(--navy);color:white;display:flex;align-items:c
   const {data:{user},error}=await db.auth.getUser();if(error||!user){showAuth();return;}
   currentUser=user;currentRole=await loadRole(user);
   if(!["admin","manager","viewer"].includes(currentRole)){showAuth();setAuthMsg("Your account is registered but has no access role yet. Ask the App Manager administrator to activate your account.");return;}
-  $("userEmail").textContent=user.email+" · "+currentRole.toUpperCase();showApp();await loadAssets();
+  $("userEmail").textContent=user.email+" · "+currentRole.toUpperCase();$("auditNav").classList.toggle("hidden",!isAdmin());showApp();await loadAssets();
   $("roleInfo").innerHTML=`Signed in as <b>${esc(user.email)}</b>. Your current role is <b>${esc(currentRole.toUpperCase())}</b>.`;
  }
  async function loadAssets(){
@@ -134,12 +139,20 @@ header{height:68px;background:var(--navy);color:white;display:flex;align-items:c
   document.querySelectorAll("[data-edit]").forEach(b=>b.onclick=()=>openModal(assets.find(a=>a.id===b.dataset.edit)));
   document.querySelectorAll("[data-delete]").forEach(b=>b.onclick=()=>deleteAsset(b.dataset.delete));
  }
+ async function loadAudit(){
+  if(!isAdmin())return;
+  const host=$("auditTable");host.innerHTML='<div class="empty">Loading audit history…</div>';
+  const {data,error}=await db.from("app_manager_audit").select("id,actor_id,action,entity_type,entity_id,details,created_at").order("created_at",{ascending:false}).limit(100);
+  if(error){host.innerHTML='<div class="empty">Could not load audit history: '+esc(error.message)+'</div>';return;}
+  if(!data?.length){host.innerHTML='<div class="empty">No activity recorded yet. New application changes will appear here.</div>';return;}
+  host.innerHTML='<table><thead><tr><th>Date & time</th><th>Action</th><th>Asset</th><th>Changed by</th><th>Record ID</th></tr></thead><tbody>'+data.map(x=>{const snap=x.details?.after||x.details?.before||{};return '<tr><td>'+esc(new Date(x.created_at).toLocaleString())+'</td><td>'+statusPill(x.action)+'</td><td><div class="appname">'+esc(snap.name||x.entity_type)+'</div><div class="muted">'+esc(x.entity_type)+'</div></td><td>'+esc(x.actor_id||'System')+'</td><td><span class="muted">'+esc(x.entity_id||'—')+'</span></td></tr>'}).join('')+'</tbody></table>';
+ }
  function renderDuplicates(){
   const groups={};assets.forEach(a=>{const k=(a.name||"").toLowerCase().replace(/[^a-z0-9]/g,"");if(k.length>4)(groups[k]??=[]).push(a)});
   const dup=Object.values(groups).filter(g=>g.length>1);
   $("duplicateList").innerHTML=dup.length?dup.map(g=>`<div style="padding:12px 0;border-bottom:1px solid var(--line)"><b>${esc(g[0].name)}</b><div class="muted" style="margin-top:5px">${g.map(a=>`${esc(a.platform)} · ${esc(a.category||"Uncategorised")} · ${esc(a.url||a.repository_url||"No URL")}`).join("<br>")}</div></div>`).join(""):'<div class="empty">No exact normalised-name overlaps detected.</div>';
  }
- function nav(page){activePage=page;document.querySelectorAll("main>section[id^=page-]").forEach(s=>s.classList.add("hidden"));$("page-"+page).classList.remove("hidden");document.querySelectorAll(".nav").forEach(n=>n.classList.toggle("active",n.dataset.page===page));}
+ function nav(page){activePage=page;document.querySelectorAll("main>section[id^=page-]").forEach(s=>s.classList.add("hidden"));$("page-"+page).classList.remove("hidden");document.querySelectorAll(".nav").forEach(n=>n.classList.toggle("active",n.dataset.page===page));if(page==="audit")loadAudit();}
  function openModal(a=null){
   if(!canEdit())return;
   const d=a||{};const fields=[["name","Application / project name","text"],["platform","Platform","select"],["asset_type","Asset type","text"],["category","Category","text"],["status","Status","select"],["url","Application URL","url"],["custom_domain","Custom domain","text"],["repository","Repository name","text"],["repository_url","Repository URL","url"],["hosting_provider","Hosting provider","text"],["owner","Owner / team","text"],["notes","Notes","textarea"]];
@@ -157,7 +170,7 @@ header{height:68px;background:var(--navy);color:white;display:flex;align-items:c
  function exportCsv(){const rows=filtered(),cols=["name","asset_type","platform","category","status","url","custom_domain","repository","repository_url","hosting_provider","owner","notes"];const csv=[cols.join(","),...rows.map(r=>cols.map(c=>'"'+String(r[c]??"").replace(/"/g,'""')+'"').join(","))].join("\r\n");const blob=new Blob(["\ufeff"+csv],{type:"text/csv;charset=utf-8"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="ethan-app-manager-inventory.csv";a.click();URL.revokeObjectURL(url);}
  $("signInBtn").onclick=signIn;$("signUpBtn").onclick=signUp;$("authPassword").addEventListener("keydown",e=>{if(e.key==="Enter")signIn()});
  $("signOutBtn").onclick=async()=>{await db.auth.signOut();currentUser=null;currentRole=null;showAuth()};
- $("refreshBtn").onclick=loadAssets;$("addBtn").onclick=$("addTopBtn").onclick=()=>openModal();$("exportBtn").onclick=exportCsv;
+ $("refreshBtn").onclick=loadAssets;$("refreshAuditBtn").onclick=loadAudit;$("addBtn").onclick=$("addTopBtn").onclick=()=>openModal();$("exportBtn").onclick=exportCsv;
  ["searchBox","platformFilter","categoryFilter","statusFilter"].forEach(id=>$(id).addEventListener("input",()=>{$("inventoryTable").innerHTML=tableHtml(filtered());document.querySelectorAll("[data-edit]").forEach(b=>b.onclick=()=>openModal(assets.find(a=>a.id===b.dataset.edit)));document.querySelectorAll("[data-delete]").forEach(b=>b.onclick=()=>deleteAsset(b.dataset.delete));}));
  document.querySelectorAll(".nav").forEach(n=>n.onclick=()=>nav(n.dataset.page));
  db.auth.onAuthStateChange((event,session)=>{if(event==="SIGNED_OUT"){showAuth()}});
