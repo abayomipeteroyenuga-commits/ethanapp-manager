@@ -59,8 +59,8 @@ header{height:68px;background:var(--navy);color:white;display:flex;align-items:c
  <section id="page-inventory" class="hidden">
   <div class="pagehead"><div><h1>Application inventory</h1><p>Search, filter, register and maintain your digital assets.</p></div><div class="actions"><button class="btn" id="exportBtn">↓ Export CSV</button><button class="btn primary" id="addBtn">＋ Register application</button></div></div>
   <div class="panel">
-   <div class="toolbar"><input id="searchBox" placeholder="Search name, URL, repository, notes..."><select id="platformFilter"><option value="">All platforms</option><option>Vercel</option><option>GitHub</option><option>Supabase</option><option>Railway</option><option>Render</option><option>Other</option></select><select id="categoryFilter"><option value="">All categories</option></select><select id="statusFilter"><option value="">All statuses</option><option>Active</option><option>Needs verification</option><option>In development</option><option>Archived</option><option>Maintenance</option></select></div>
-   <div id="inventoryTable" class="tablewrap"></div>
+   <div class="toolbar"><input id="searchBox" placeholder="Search name, URL, repository, notes..."><button class="btn" id="importCsvBtn">↑ Import CSV</button><input id="csvFileInput" type="file" accept=".csv,text/csv" class="hidden"><select id="platformFilter"><option value="">All platforms</option><option>Vercel</option><option>GitHub</option><option>Supabase</option><option>Railway</option><option>Render</option><option>Other</option></select><select id="categoryFilter"><option value="">All categories</option></select><select id="statusFilter"><option value="">All statuses</option><option>Active</option><option>Needs verification</option><option>In development</option><option>Archived</option><option>Maintenance</option></select></div>
+   <div id="inventoryTable" class="tablewrap"></div><div id="csvImportPanel" class="panel hidden" style="margin-top:16px;box-shadow:none"><div class="pagehead"><div><h3>CSV import preview</h3><p>Review rows before inserting them. Possible duplicates are unchecked by default.</p></div><button class="btn small" id="closeCsvPreview">Close</button></div><div id="csvImportSummary" class="notice"></div><div id="csvImportPreview" class="tablewrap" style="margin-top:12px"></div><div class="modalfoot"><button class="btn primary" id="confirmCsvImport" disabled>Import selected rows</button></div></div>
   </div>
  </section>
  <section id="page-duplicates" class="hidden">
@@ -164,6 +164,51 @@ header{height:68px;background:var(--navy);color:white;display:flex;align-items:c
   document.querySelectorAll("[data-edit]").forEach(b=>b.onclick=()=>openModal(assets.find(a=>a.id===b.dataset.edit)));
   document.querySelectorAll("[data-delete]").forEach(b=>b.onclick=()=>deleteAsset(b.dataset.delete));
  }
+ const csvAllowedFields=["name","description","platform","asset_type","category","status","lifecycle_stage","environment","url","production_url","staging_url","development_url","custom_domain","repository","repository_url","default_branch","hosting_provider","owner","owner_team","documentation_url","notes"];
+ let csvRows=[];
+ function parseCsv(text){
+  const rows=[];let row=[],cell="",quoted=false;
+  for(let i=0;i<text.length;i++){const ch=text[i],next=text[i+1];if(quoted){if(ch==='"'&&next==='"'){cell+='"';i++;}else if(ch==='"')quoted=false;else cell+=ch;}else if(ch==='"')quoted=true;else if(ch===','){row.push(cell);cell="";}else if(ch==='\\n'){row.push(cell);rows.push(row);row=[];cell="";}else if(ch!=='\\r')cell+=ch;}
+  if(quoted)throw new Error("CSV contains an unclosed quoted field.");if(cell.length||row.length){row.push(cell);rows.push(row);}
+  if(!rows.length)throw new Error("The CSV file is empty.");
+  const headers=rows.shift().map(h=>h.trim().toLowerCase().replace(/^\\uFEFF/,""));
+  if(!headers.includes("name"))throw new Error('CSV must include a "name" column.');
+  const unknown=headers.filter(h=>!csvAllowedFields.includes(h));
+  if(unknown.length)throw new Error("Unsupported CSV columns: "+unknown.join(", "));
+  return rows.filter(r=>r.some(v=>String(v||"").trim())).map((r,index)=>{const o={_row:index+2};headers.forEach((h,i)=>{o[h]=String(r[i]??"").trim()||null;});return o;});
+ }
+ function renderCsvPreview(){
+  const valid=csvRows.filter(r=>r.name),invalid=csvRows.filter(r=>!r.name);
+  const existing=new Set(assets.map(a=>(a.name||"").trim().toLowerCase()+"|"+(a.platform||"").trim().toLowerCase()));
+  csvRows.forEach(r=>{r._duplicate=existing.has((r.name||"").trim().toLowerCase()+"|"+(r.platform||"").trim().toLowerCase());});
+  const dup=csvRows.filter(r=>r._duplicate).length;
+  $("csvImportSummary").textContent=csvRows.length+" rows detected · "+valid.length+" valid · "+invalid.length+" missing application names · "+dup+" possible duplicates. Existing records will not be overwritten.";
+  $("csvImportPreview").innerHTML=csvRows.length?'<table><thead><tr><th>Import</th><th>CSV row</th><th>Application</th><th>Platform</th><th>Category</th><th>Primary URL</th><th>Review</th></tr></thead><tbody>'+csvRows.map((r,i)=>'<tr><td><input type="checkbox" data-csv-index="'+i+'" '+(r.name&&!r._duplicate?'checked':'')+' '+(!r.name?'disabled':'')+'></td><td>'+r._row+'</td><td><b>'+esc(r.name||"Missing name")+'</b></td><td>'+esc(r.platform||"—")+'</td><td>'+esc(r.category||"—")+'</td><td>'+esc(r.production_url||r.url||r.custom_domain||"—")+'</td><td>'+(r._duplicate?'<span class="pill warn">Possible duplicate</span>':r.name?'<span class="pill good">Ready</span>':'<span class="pill bad">Invalid</span>')+'</td></tr>').join("")+'</tbody></table>':'<div class="empty">No import rows found.</div>';
+  $("confirmCsvImport").disabled=!csvRows.some((r,i)=>r.name&&!r._duplicate&&$("csvImportPreview").querySelector('[data-csv-index="'+i+'"]')?.checked);
+ }
+ async function openCsvImport(file){
+  if(!canEdit())return alert("Your role cannot import applications.");
+  try{csvRows=parseCsv(await file.text());}catch(e){return alert("CSV import error: "+e.message);}
+  $("csvImportPanel").classList.remove("hidden");renderCsvPreview();$("csvImportPanel").scrollIntoView({behavior:"smooth",block:"start"});
+ }
+ async function commitCsvImport(){
+  const selected=[...$("csvImportPreview").querySelectorAll("[data-csv-index]:checked")].map(el=>csvRows[Number(el.dataset.csvIndex)]).filter(r=>r&&r.name&&!r._duplicate);
+  if(!selected.length)return alert("Select at least one valid, non-duplicate row.");
+  const btn=$("confirmCsvImport");btn.disabled=true;btn.textContent="Importing…";
+  let inserted=0,failed=[];
+  for(let i=0;i<selected.length;i+=40){
+   const batch=selected.slice(i,i+40).map(r=>{const o={};csvAllowedFields.forEach(k=>{if(r[k]!==undefined)o[k]=r[k];});o.created_by=currentUser.id;return o;});
+   const {data,error}=await db.from("applications").insert(batch).select("id");
+   if(error)failed.push(error.message);else inserted+=(data||[]).length;
+  }
+  btn.textContent="Import selected rows";
+  if(inserted)await loadAssets();
+  if(failed.length)alert("Imported "+inserted+" row(s). Some batches failed: "+failed.join(" | "));
+  else alert("Successfully imported "+inserted+" application(s). The audit trail has recorded the inserts.");
+  if(!failed.length){csvRows=[];$("csvImportPanel").classList.add("hidden");$("csvFileInput").value="";}
+  else renderCsvPreview();
+  btn.disabled=false;
+ }
  async function loadAudit(){
   if(!isAdmin())return;
   const host=$("auditTable");host.innerHTML='<div class="empty">Loading audit history…</div>';
@@ -218,6 +263,11 @@ header{height:68px;background:var(--navy);color:white;display:flex;align-items:c
  }
  async function deleteAsset(id){if(!isAdmin())return;if(!confirm("Delete this inventory record? This does not delete the actual project or repository."))return;const {error}=await db.from("applications").delete().eq("id",id);if(error)alert("Delete failed: "+error.message);else await loadAssets();}
  function exportCsv(){const rows=filtered(),cols=["name","asset_type","platform","category","status","url","custom_domain","repository","repository_url","hosting_provider","owner","notes"];const csv=[cols.join(","),...rows.map(r=>cols.map(c=>'"'+String(r[c]??"").replace(/"/g,'""')+'"').join(","))].join("\r\n");const blob=new Blob(["\ufeff"+csv],{type:"text/csv;charset=utf-8"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="ethan-app-manager-inventory.csv";a.click();URL.revokeObjectURL(url);}
+ $("importCsvBtn").onclick=()=> $("csvFileInput").click();
+ $("csvFileInput").onchange=e=>{const file=e.target.files?.[0];if(file)openCsvImport(file);};
+ $("closeCsvPreview").onclick=()=>{$("csvImportPanel").classList.add("hidden");csvRows=[];};
+ $("csvImportPreview").onchange=renderCsvPreview;
+ $("confirmCsvImport").onclick=commitCsvImport;
  $("signInBtn").onclick=signIn;$("signUpBtn").onclick=signUp;$("authPassword").addEventListener("keydown",e=>{if(e.key==="Enter")signIn()});
  $("signOutBtn").onclick=async()=>{await db.auth.signOut();currentUser=null;currentRole=null;showAuth()};
  $("refreshBtn").onclick=loadAssets; $("refreshPlatformsBtn").onclick=loadAssets; $("runChecksBtn").onclick=runMonitoring; $("refreshMonitoringBtn").onclick=loadMonitoring;$("refreshAuditBtn").onclick=loadAudit;$("addBtn").onclick=$("addTopBtn").onclick=()=>openModal();$("exportBtn").onclick=exportCsv;
