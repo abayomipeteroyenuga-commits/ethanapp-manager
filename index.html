@@ -42,6 +42,7 @@ header{height:68px;background:var(--navy);color:white;display:flex;align-items:c
  <button class="nav" data-page="access">♙ Access & roles</button>
  <div class="navlabel">DATA</div>
  <button class="nav" data-page="sources">↗ Connected platforms</button>
+ <button class="nav" data-page="monitoring">◷ Uptime monitoring</button>
  <button class="nav hidden" id="auditNav" data-page="audit">▣ Audit trail</button>
 </aside>
 <main>
@@ -74,6 +75,18 @@ header{height:68px;background:var(--navy);color:white;display:flex;align-items:c
  <section id="page-audit" class="hidden">
   <div class="pagehead"><div><h1>Audit trail</h1><p>Traceable record of application inventory changes.</p></div><div class="actions"><button class="btn" id="refreshAuditBtn">↻ Refresh log</button></div></div>
   <div class="panel"><div class="notice">Administrative activity log. Records are written automatically when an application is created, updated or deleted.</div><div id="auditTable" class="tablewrap" style="margin-top:14px"><div class="empty">Loading audit history…</div></div></div>
+ </section>
+ <section id="page-monitoring" class="hidden">
+  <div class="pagehead"><div><h1>Uptime monitoring</h1><p>Check the public availability of production URLs in your application inventory.</p></div><div class="actions"><button class="btn primary" id="runChecksBtn">▶ Run uptime checks</button><button class="btn" id="refreshMonitoringBtn">↻ Refresh history</button></div></div>
+  <div class="stats">
+   <div class="stat"><div class="k">MONITORED APPS</div><div class="v" id="monTotal">—</div><div class="hint">Apps with a configured URL</div></div>
+   <div class="stat"><div class="k">LATEST UP</div><div class="v" id="monUp">—</div><div class="hint">Latest recorded result</div></div>
+   <div class="stat"><div class="k">LATEST DOWN / DEGRADED</div><div class="v" id="monDown">—</div><div class="hint">Needs attention</div></div>
+   <div class="stat"><div class="k">OPEN INCIDENTS</div><div class="v" id="monIncidents">—</div><div class="hint">Unresolved availability issues</div></div>
+  </div>
+  <div class="panel"><h3>Latest uptime results</h3><div id="monitorLatest" class="tablewrap"><div class="empty">Run checks to create the first monitoring results.</div></div></div>
+  <div class="panel"><h3>Open incidents</h3><div id="monitorIncidents" class="tablewrap"><div class="empty">No incident data loaded.</div></div></div>
+  <div class="panel"><div class="notice">Checks use the production URL, falling back to the primary URL or custom domain. Up to 20 apps are checked per run, with an 8-second request timeout. Monitoring history is stored in ETHAN APP MANAGER. Scheduled background checks and email/SMS alerts are not enabled yet.</div></div>
  </section>
  <section id="page-sources" class="hidden">
   <div class="pagehead"><div><h1>Connected platforms</h1><p>Connected provider accounts and imported infrastructure inventory.</p></div><div class="actions"><button class="btn" id="refreshPlatformsBtn">↻ Refresh inventory</button></div></div>
@@ -164,7 +177,32 @@ header{height:68px;background:var(--navy);color:white;display:flex;align-items:c
   const dup=Object.values(groups).filter(g=>g.length>1);
   $("duplicateList").innerHTML=dup.length?dup.map(g=>`<div style="padding:12px 0;border-bottom:1px solid var(--line)"><b>${esc(g[0].name)}</b><div class="muted" style="margin-top:5px">${g.map(a=>`${esc(a.platform)} · ${esc(a.category||"Uncategorised")} · ${esc(a.url||a.repository_url||"No URL")}`).join("<br>")}</div></div>`).join(""):'<div class="empty">No exact normalised-name overlaps detected.</div>';
  }
- function nav(page){activePage=page;document.querySelectorAll("main>section[id^=page-]").forEach(s=>s.classList.add("hidden"));$("page-"+page).classList.remove("hidden");document.querySelectorAll(".nav").forEach(n=>n.classList.toggle("active",n.dataset.page===page));if(page==="audit")loadAudit();}
+ async function loadMonitoring(){
+  const latestHost=$("monitorLatest"),incidentHost=$("monitorIncidents");
+  latestHost.innerHTML='<div class="empty">Loading monitoring history…</div>';
+  const {data:checks,error}=await db.from("monitor_checks").select("id,application_id,checked_at,status,http_status,response_time_ms,error_message,checked_url").order("checked_at",{ascending:false}).limit(500);
+  if(error){latestHost.innerHTML='<div class="empty">Could not load monitoring history: '+esc(error.message)+'</div>';return;}
+  const latestByApp=new Map();(checks||[]).forEach(c=>{if(!latestByApp.has(c.application_id))latestByApp.set(c.application_id,c)});
+  const latest=[...latestByApp.values()].sort((a,b)=>new Date(b.checked_at)-new Date(a.checked_at));
+  const up=latest.filter(c=>c.status==="up").length, down=latest.filter(c=>c.status!=="up").length;
+  $("monTotal").textContent=assets.filter(a=>a.production_url||a.url||a.custom_domain).length;
+  $("monUp").textContent=up;$("monDown").textContent=down;
+  const {data:incidents, error:incidentError}=await db.from("monitor_incidents").select("id,application_id,started_at,latest_error,last_http_status").eq("status","open").order("started_at",{ascending:false}).limit(100);
+  $("monIncidents").textContent=incidentError?"—":(incidents||[]).length;
+  const byId=new Map(assets.map(a=>[a.id,a]));
+  latestHost.innerHTML=latest.length?'<table><thead><tr><th>Application</th><th>Status</th><th>HTTP</th><th>Response</th><th>Last checked</th><th>URL</th></tr></thead><tbody>'+latest.map(c=>{const a=byId.get(c.application_id)||{};const cls=c.status==="up"?"good":c.status==="down"?"bad":"warn";return '<tr><td><b>'+esc(a.name||"Application")+'</b></td><td><span class="pill '+cls+'">'+esc(c.status.toUpperCase())+'</span></td><td>'+esc(c.http_status??"—")+'</td><td>'+esc(c.response_time_ms??"—")+' ms</td><td>'+esc(new Date(c.checked_at).toLocaleString())+'</td><td><a class="link" target="_blank" rel="noopener" href="'+esc(c.checked_url)+'">'+esc(c.checked_url)+'</a><div class="muted">'+esc(c.error_message||"")+'</div></td></tr>'}).join("")+'</tbody></table>':'<div class="empty">No checks recorded yet. Select “Run uptime checks” to begin.</div>';
+  incidentHost.innerHTML=incidentError?'<div class="empty">Could not load incidents: '+esc(incidentError.message)+'</div>':(incidents||[]).length?'<table><thead><tr><th>Application</th><th>Started</th><th>Last error</th><th>HTTP</th></tr></thead><tbody>'+(incidents||[]).map(i=>{const a=byId.get(i.application_id)||{};return '<tr><td><b>'+esc(a.name||"Application")+'</b></td><td>'+esc(new Date(i.started_at).toLocaleString())+'</td><td>'+esc(i.latest_error||"Unavailable")+'</td><td>'+esc(i.last_http_status??"—")+'</td></tr>'}).join("")+'</tbody></table>':'<div class="empty">No open incidents. Your monitored applications have no unresolved failures.</div>';
+ }
+ async function runMonitoring(){
+  const btn=$("runChecksBtn");btn.disabled=true;btn.textContent="Checking…";
+  const {data,error}=await db.functions.invoke("app-uptime-check",{body:{}});
+  btn.disabled=false;btn.textContent="▶ Run uptime checks";
+  if(error){let detail=error.message;try{detail=(await error.context.json()).error||detail}catch{}alert("Uptime check failed: "+detail);return;}
+  const summary=(data.results||[]).map(r=>r.name+": "+r.status.toUpperCase()+(r.http_status?" (HTTP "+r.http_status+")":"")).join("\n");
+  alert("Completed "+data.checked+" uptime check(s).\n\n"+summary);
+  await loadMonitoring();
+ }
+ function nav(page){activePage=page;document.querySelectorAll("main>section[id^=page-]").forEach(s=>s.classList.add("hidden"));$("page-"+page).classList.remove("hidden");document.querySelectorAll(".nav").forEach(n=>n.classList.toggle("active",n.dataset.page===page));if(page==="audit")loadAudit();if(page==="monitoring")loadMonitoring();}
  function openModal(a=null){
   if(!canEdit())return;
   const d=a||{};const fields=[["name","Application / project name","text"],["description","Description / purpose","textarea"],["logo_url","Application logo URL","url"],["platform","Platform","select"],["asset_type","Asset type","text"],["category","Category","text"],["status","Status","select"],["lifecycle_stage","Lifecycle stage","select"],["environment","Primary environment","select"],["url","Primary application URL","url"],["production_url","Production URL","url"],["staging_url","Staging URL","url"],["development_url","Development URL","url"],["custom_domain","Custom domain","text"],["repository","Repository name","text"],["repository_url","Repository URL","url"],["default_branch","Default Git branch","text"],["hosting_provider","Hosting provider","text"],["owner","Asset owner","text"],["owner_team","Responsible team","text"],["documentation_url","Technical documentation URL","url"],["last_maintenance_at","Last maintenance date","date"],["tags","Tags (comma-separated)","text"],["dependencies","Dependencies (JSON array)","textarea"],["notes","Notes","textarea"]];
@@ -182,7 +220,7 @@ header{height:68px;background:var(--navy);color:white;display:flex;align-items:c
  function exportCsv(){const rows=filtered(),cols=["name","asset_type","platform","category","status","url","custom_domain","repository","repository_url","hosting_provider","owner","notes"];const csv=[cols.join(","),...rows.map(r=>cols.map(c=>'"'+String(r[c]??"").replace(/"/g,'""')+'"').join(","))].join("\r\n");const blob=new Blob(["\ufeff"+csv],{type:"text/csv;charset=utf-8"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="ethan-app-manager-inventory.csv";a.click();URL.revokeObjectURL(url);}
  $("signInBtn").onclick=signIn;$("signUpBtn").onclick=signUp;$("authPassword").addEventListener("keydown",e=>{if(e.key==="Enter")signIn()});
  $("signOutBtn").onclick=async()=>{await db.auth.signOut();currentUser=null;currentRole=null;showAuth()};
- $("refreshBtn").onclick=loadAssets;$("refreshPlatformsBtn").onclick=loadAssets;$("refreshAuditBtn").onclick=loadAudit;$("addBtn").onclick=$("addTopBtn").onclick=()=>openModal();$("exportBtn").onclick=exportCsv;
+ $("refreshBtn").onclick=loadAssets; $("refreshPlatformsBtn").onclick=loadAssets; $("runChecksBtn").onclick=runMonitoring; $("refreshMonitoringBtn").onclick=loadMonitoring;$("refreshAuditBtn").onclick=loadAudit;$("addBtn").onclick=$("addTopBtn").onclick=()=>openModal();$("exportBtn").onclick=exportCsv;
  ["searchBox","platformFilter","categoryFilter","statusFilter"].forEach(id=>$(id).addEventListener("input",()=>{$("inventoryTable").innerHTML=tableHtml(filtered());document.querySelectorAll("[data-edit]").forEach(b=>b.onclick=()=>openModal(assets.find(a=>a.id===b.dataset.edit)));document.querySelectorAll("[data-delete]").forEach(b=>b.onclick=()=>deleteAsset(b.dataset.delete));}));
  document.querySelectorAll(".nav").forEach(n=>n.onclick=()=>nav(n.dataset.page));
  db.auth.onAuthStateChange((event,session)=>{if(event==="SIGNED_OUT"){showAuth()}});
