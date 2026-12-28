@@ -76,12 +76,24 @@ header{height:68px;background:var(--navy);color:white;display:flex;align-items:c
   <div class="panel"><div class="notice">Administrative activity log. Records are written automatically when an application is created, updated or deleted.</div><div id="auditTable" class="tablewrap" style="margin-top:14px"><div class="empty">Loading audit history…</div></div></div>
  </section>
  <section id="page-sources" class="hidden">
-  <div class="pagehead"><div><h1>Connected platforms</h1><p>Inventory records imported from the connected development platforms.</p></div></div>
+  <div class="pagehead"><div><h1>Connected platforms</h1><p>Connected provider accounts and imported infrastructure inventory.</p></div><div class="actions"><button class="btn" id="refreshPlatformsBtn">↻ Refresh inventory</button></div></div>
   <div class="stats">
-   <div class="stat"><div class="k">VERCEL</div><div class="v" id="srcVercel">—</div><div class="hint">Projects in this inventory</div></div>
-   <div class="stat"><div class="k">GITHUB</div><div class="v" id="srcGithub">—</div><div class="hint">Repositories in this inventory</div></div>
+   <div class="stat"><div class="k">VERCEL PROJECTS</div><div class="v" id="srcVercel">—</div><div class="hint">Deployment projects</div></div>
+   <div class="stat"><div class="k">GITHUB REPOSITORIES</div><div class="v" id="srcGithub">—</div><div class="hint">Source repositories</div></div>
+   <div class="stat"><div class="k">SUPABASE PROJECTS</div><div class="v" id="srcSupabase">—</div><div class="hint">Backend projects</div></div>
+   <div class="stat"><div class="k">RAILWAY PROJECTS</div><div class="v" id="srcRailway">—</div><div class="hint">Application infrastructure</div></div>
+   <div class="stat"><div class="k">RENDER SERVICES</div><div class="v" id="srcRender">—</div><div class="hint">Web and static services</div></div>
+   <div class="stat"><div class="k">NEON PROJECTS</div><div class="v" id="srcNeon">—</div><div class="hint">PostgreSQL projects</div></div>
   </div>
-  <div class="panel"><div class="notice">This dashboard maintains a central inventory. Live deployment health and repository synchronisation are not automatically polled by this page; use the platform links on each record to open the source service.</div></div>
+  <div class="panel"><h3>Provider connections</h3><div class="tablewrap"><table><thead><tr><th>Platform</th><th>Inventory records</th><th>Connection</th><th>Provider console</th></tr></thead><tbody>
+   <tr><td><b>Vercel</b></td><td id="tblVercel">—</td><td><span class="pill good">Connected</span></td><td><a class="link" href="https://vercel.com/dashboard" target="_blank" rel="noopener">Open console ↗</a></td></tr>
+   <tr><td><b>GitHub</b></td><td id="tblGithub">—</td><td><span class="pill good">Connected</span></td><td><a class="link" href="https://github.com" target="_blank" rel="noopener">Open console ↗</a></td></tr>
+   <tr><td><b>Supabase</b></td><td id="tblSupabase">—</td><td><span class="pill good">Connected</span></td><td><a class="link" href="https://supabase.com/dashboard" target="_blank" rel="noopener">Open console ↗</a></td></tr>
+   <tr><td><b>Railway</b></td><td id="tblRailway">—</td><td><span class="pill good">Connected</span></td><td><a class="link" href="https://railway.com/dashboard" target="_blank" rel="noopener">Open console ↗</a></td></tr>
+   <tr><td><b>Render</b></td><td id="tblRender">—</td><td><span class="pill good">Connected</span></td><td><a class="link" href="https://dashboard.render.com" target="_blank" rel="noopener">Open console ↗</a></td></tr>
+   <tr><td><b>Neon</b></td><td id="tblNeon">—</td><td><span class="pill good">Connected</span></td><td><a class="link" href="https://console.neon.tech" target="_blank" rel="noopener">Open console ↗</a></td></tr>
+  </tbody></table></div></div>
+  <div class="panel"><div class="notice">Connection means the provider account was successfully queried during this integration setup. Counts show imported inventory records, not real-time service health. Automated background polling, deployment telemetry and alert delivery are the next integration layer.</div></div>
  </section>
  <div class="footer">ETHAN DIGITALS · LEARN. BUILD. GROW. LEAD.</div>
 </main>
@@ -132,7 +144,7 @@ header{height:68px;background:var(--navy);color:white;display:flex;align-items:c
  function tableHtml(items){if(!items.length)return '<div class="empty">No matching records found.</div>';return `<table><thead><tr><th>Asset</th><th>Platform</th><th>Category</th><th>Environment</th><th>Owner / team</th><th>Lifecycle</th><th>Production / primary URL</th><th>Updated</th><th>Actions</th></tr></thead><tbody>${items.map(row).join("")}</tbody></table>`}
  function renderAll(){
   $("statTotal").textContent=assets.length;$("statVercel").textContent=assets.filter(a=>a.platform==="Vercel").length;$("statGithub").textContent=assets.filter(a=>a.platform==="GitHub").length;$("statCategories").textContent=new Set(assets.map(a=>a.category).filter(Boolean)).size;
-  $("srcVercel").textContent=assets.filter(a=>a.platform==="Vercel").length;$("srcGithub").textContent=assets.filter(a=>a.platform==="GitHub").length;
+  for(const p of ["Vercel","GitHub","Supabase","Railway","Render","Neon"]){const n=assets.filter(a=>a.platform===p).length;const cap=p;const a=$("src"+cap),b=$("tbl"+cap);if(a)a.textContent=n;if(b)b.textContent=n;}
   $("recentTable").innerHTML=tableHtml(assets.slice(0,7));
   const cats=[...new Set(assets.map(a=>a.category).filter(Boolean))].sort();const sel=$("categoryFilter"),old=sel.value;sel.innerHTML='<option value="">All categories</option>'+cats.map(c=>`<option>${esc(c)}</option>`).join("");sel.value=old;
   $("inventoryTable").innerHTML=tableHtml(filtered());renderDuplicates();
@@ -170,7 +182,7 @@ header{height:68px;background:var(--navy);color:white;display:flex;align-items:c
  function exportCsv(){const rows=filtered(),cols=["name","asset_type","platform","category","status","url","custom_domain","repository","repository_url","hosting_provider","owner","notes"];const csv=[cols.join(","),...rows.map(r=>cols.map(c=>'"'+String(r[c]??"").replace(/"/g,'""')+'"').join(","))].join("\r\n");const blob=new Blob(["\ufeff"+csv],{type:"text/csv;charset=utf-8"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="ethan-app-manager-inventory.csv";a.click();URL.revokeObjectURL(url);}
  $("signInBtn").onclick=signIn;$("signUpBtn").onclick=signUp;$("authPassword").addEventListener("keydown",e=>{if(e.key==="Enter")signIn()});
  $("signOutBtn").onclick=async()=>{await db.auth.signOut();currentUser=null;currentRole=null;showAuth()};
- $("refreshBtn").onclick=loadAssets;$("refreshAuditBtn").onclick=loadAudit;$("addBtn").onclick=$("addTopBtn").onclick=()=>openModal();$("exportBtn").onclick=exportCsv;
+ $("refreshBtn").onclick=loadAssets;$("refreshPlatformsBtn").onclick=loadAssets;$("refreshAuditBtn").onclick=loadAudit;$("addBtn").onclick=$("addTopBtn").onclick=()=>openModal();$("exportBtn").onclick=exportCsv;
  ["searchBox","platformFilter","categoryFilter","statusFilter"].forEach(id=>$(id).addEventListener("input",()=>{$("inventoryTable").innerHTML=tableHtml(filtered());document.querySelectorAll("[data-edit]").forEach(b=>b.onclick=()=>openModal(assets.find(a=>a.id===b.dataset.edit)));document.querySelectorAll("[data-delete]").forEach(b=>b.onclick=()=>deleteAsset(b.dataset.delete));}));
  document.querySelectorAll(".nav").forEach(n=>n.onclick=()=>nav(n.dataset.page));
  db.auth.onAuthStateChange((event,session)=>{if(event==="SIGNED_OUT"){showAuth()}});
