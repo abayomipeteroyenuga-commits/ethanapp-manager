@@ -70,6 +70,7 @@ header{height:68px;background:var(--navy);color:white;display:flex;align-items:c
  <section id="page-access" class="hidden">
   <div class="pagehead"><div><h1>Access & roles</h1><p>Account permissions are controlled by secure Supabase app metadata.</p></div></div>
   <div class="panel"><h3>Your access</h3><div id="roleInfo" class="notice">Loading account permissions…</div></div>
+  <div class="panel hidden" id="userAdminPanel"><div class="pagehead"><div><h3 style="margin:0">Team user management</h3><p>Review registered accounts and securely assign access levels.</p></div><button class="btn" id="refreshUsersBtn">↻ Refresh users</button></div><div class="toolbar"><input id="userSearch" placeholder="Search users by email…"></div><div id="userAdminNotice" class="notice">Loading registered users…</div><div id="userAdminTable" class="tablewrap" style="margin-top:12px"></div><p class="muted" style="font-size:11px">Role changes update Supabase Auth app metadata and the App Manager role registry. The last administrator cannot be demoted.</p></div>
   <div class="panel"><h3>Role guide</h3><table><thead><tr><th>Role</th><th>Permissions</th></tr></thead><tbody><tr><td><b>Admin</b></td><td>View, register, edit, delete assets and manage access through the secure admin process.</td></tr><tr><td><b>Manager</b></td><td>View, register and edit assets.</td></tr><tr><td><b>Viewer</b></td><td>View inventory only.</td></tr></tbody></table></div>
  </section>
  <section id="page-audit" class="hidden">
@@ -140,7 +141,7 @@ header{height:68px;background:var(--navy);color:white;display:flex;align-items:c
   currentUser=user;currentRole=await loadRole(user);
   if(!["admin","manager","viewer"].includes(currentRole)){showAuth();setAuthMsg("Your account is registered but has no access role yet. Ask the App Manager administrator to activate your account.");return;}
   $("userEmail").textContent=user.email+" · "+currentRole.toUpperCase();$("auditNav").classList.toggle("hidden",!isAdmin());showApp();await loadAssets();
-  $("roleInfo").innerHTML=`Signed in as <b>${esc(user.email)}</b>. Your current role is <b>${esc(currentRole.toUpperCase())}</b>.`;
+  $("roleInfo").innerHTML=`Signed in as <b>${esc(user.email)}</b>. Your current role is <b>${esc(currentRole.toUpperCase())}</b>.`;$("userAdminPanel").classList.toggle("hidden",!isAdmin());
  }
  async function loadAssets(){
   $("inventoryTable").innerHTML='<div class="empty">Loading inventory…</div>';
@@ -209,6 +210,39 @@ header{height:68px;background:var(--navy);color:white;display:flex;align-items:c
   else renderCsvPreview();
   btn.disabled=false;
  }
+ let managedUsers=[];
+ async function loadUserAdmin(){
+  if(!isAdmin())return;
+  const host=$("userAdminTable"),notice=$("userAdminNotice");
+  host.innerHTML='<div class="empty">Loading users…</div>';notice.textContent="Retrieving registered accounts and assigned roles…";
+  const {data,error}=await db.functions.invoke("app-manager-user-admin",{body:{action:"list"}});
+  if(error){let detail=error.message;try{detail=(await error.context.json()).error||detail}catch{}notice.textContent="Could not load users: "+detail;host.innerHTML="";return;}
+  managedUsers=data.users||[];
+  notice.textContent=managedUsers.length+" registered account(s) found."+(data.truncated?" Showing the first 1,000 accounts.":"");
+  renderManagedUsers();
+ }
+ function renderManagedUsers(){
+  const q=($("userSearch")?.value||"").toLowerCase();
+  const rows=managedUsers.filter(u=>u.email.toLowerCase().includes(q));
+  $("userAdminTable").innerHTML=rows.length?'<table><thead><tr><th>User</th><th>Current role</th><th>Registered</th><th>Last sign-in</th><th>Update access</th></tr></thead><tbody>'+rows.map(u=>'<tr><td><b>'+esc(u.email)+'</b><div class="muted">'+(u.email_confirmed?'<span class="pill good">Email confirmed</span>':'<span class="pill warn">Email unconfirmed</span>')+'</div></td><td>'+ (u.role?'<span class="pill">'+esc(u.role.toUpperCase())+'</span>':'<span class="pill warn">UNASSIGNED</span>')+'</td><td>'+esc(fmt(u.created_at))+'</td><td>'+esc(u.last_sign_in_at?new Date(u.last_sign_in_at).toLocaleString():"Never")+'</td><td><div class="rowactions"><select data-user-role="'+esc(u.id)+'" style="border:1px solid var(--line);border-radius:8px;padding:7px"><option value="" '+(!u.role?'selected':'')+'>Unassigned</option><option value="admin" '+(u.role==="admin"?'selected':'')+'>Admin</option><option value="manager" '+(u.role==="manager"?'selected':'')+'>Manager</option><option value="viewer" '+(u.role==="viewer"?'selected':'')+'>Viewer</option></select><button class="btn primary small" data-save-role="'+esc(u.id)+'">Save</button></div></td></tr>').join("")+'</tbody></table>':'<div class="empty">No users match your search.</div>';
+  document.querySelectorAll("[data-save-role]").forEach(b=>b.onclick=()=>saveManagedRole(b.dataset.saveRole));
+ }
+ async function saveManagedRole(userId){
+  const select=document.querySelector('[data-user-role="'+CSS.escape(userId)+'"]');
+  const role=select?.value;
+  if(!role)return alert("Choose Admin, Manager or Viewer. Role removal is not available here.");
+  const user=managedUsers.find(u=>u.id===userId);
+  if(!user||user.role===role)return;
+  if(!confirm("Change "+user.email+"'s role to "+role.toUpperCase()+"?"))return;
+  const btn=document.querySelector('[data-save-role="'+CSS.escape(userId)+'"]');
+  btn.disabled=true;btn.textContent="Saving…";
+  const {data,error}=await db.functions.invoke("app-manager-user-admin",{body:{action:"set_role",user_id:userId,role}});
+  btn.disabled=false;btn.textContent="Save";
+  if(error){let detail=error.message;try{detail=(await error.context.json()).error||detail}catch{}alert("Role update failed: "+detail);return;}
+  alert(data.message||"Role updated.");
+  if(userId===currentUser.id){await db.auth.refreshSession();await boot();if(currentRole!=="admin")return;}
+  await loadUserAdmin();
+ }
  async function loadAudit(){
   if(!isAdmin())return;
   const host=$("auditTable");host.innerHTML='<div class="empty">Loading audit history…</div>';
@@ -247,7 +281,7 @@ header{height:68px;background:var(--navy);color:white;display:flex;align-items:c
   alert("Completed "+data.checked+" uptime check(s).\n\n"+summary);
   await loadMonitoring();
  }
- function nav(page){activePage=page;document.querySelectorAll("main>section[id^=page-]").forEach(s=>s.classList.add("hidden"));$("page-"+page).classList.remove("hidden");document.querySelectorAll(".nav").forEach(n=>n.classList.toggle("active",n.dataset.page===page));if(page==="audit")loadAudit();if(page==="monitoring")loadMonitoring();}
+ function nav(page){activePage=page;document.querySelectorAll("main>section[id^=page-]").forEach(s=>s.classList.add("hidden"));$("page-"+page).classList.remove("hidden");document.querySelectorAll(".nav").forEach(n=>n.classList.toggle("active",n.dataset.page===page));if(page==="audit")loadAudit();if(page==="monitoring")loadMonitoring();if(page==="access"&&isAdmin())loadUserAdmin();}
  function openModal(a=null){
   if(!canEdit())return;
   const d=a||{};const fields=[["name","Application / project name","text"],["description","Description / purpose","textarea"],["logo_url","Application logo URL","url"],["platform","Platform","select"],["asset_type","Asset type","text"],["category","Category","text"],["status","Status","select"],["lifecycle_stage","Lifecycle stage","select"],["environment","Primary environment","select"],["url","Primary application URL","url"],["production_url","Production URL","url"],["staging_url","Staging URL","url"],["development_url","Development URL","url"],["custom_domain","Custom domain","text"],["repository","Repository name","text"],["repository_url","Repository URL","url"],["default_branch","Default Git branch","text"],["hosting_provider","Hosting provider","text"],["owner","Asset owner","text"],["owner_team","Responsible team","text"],["documentation_url","Technical documentation URL","url"],["last_maintenance_at","Last maintenance date","date"],["tags","Tags (comma-separated)","text"],["dependencies","Dependencies (JSON array)","textarea"],["notes","Notes","textarea"]];
@@ -263,6 +297,7 @@ header{height:68px;background:var(--navy);color:white;display:flex;align-items:c
  }
  async function deleteAsset(id){if(!isAdmin())return;if(!confirm("Delete this inventory record? This does not delete the actual project or repository."))return;const {error}=await db.from("applications").delete().eq("id",id);if(error)alert("Delete failed: "+error.message);else await loadAssets();}
  function exportCsv(){const rows=filtered(),cols=["name","asset_type","platform","category","status","url","custom_domain","repository","repository_url","hosting_provider","owner","notes"];const csv=[cols.join(","),...rows.map(r=>cols.map(c=>'"'+String(r[c]??"").replace(/"/g,'""')+'"').join(","))].join("\r\n");const blob=new Blob(["\ufeff"+csv],{type:"text/csv;charset=utf-8"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="ethan-app-manager-inventory.csv";a.click();URL.revokeObjectURL(url);}
+ $("refreshUsersBtn").onclick=loadUserAdmin;$("userSearch").oninput=renderManagedUsers;
  $("importCsvBtn").onclick=()=> $("csvFileInput").click();
  $("csvFileInput").onchange=e=>{const file=e.target.files?.[0];if(file)openCsvImport(file);};
  $("closeCsvPreview").onclick=()=>{$("csvImportPanel").classList.add("hidden");csvRows=[];};
